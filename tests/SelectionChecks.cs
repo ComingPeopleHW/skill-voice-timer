@@ -9,6 +9,23 @@ using SkillVoiceTimer;
 
 internal static partial class Checks
 {
+    private const uint WmSysCommand = 0x0112;
+    private const int ScMinimize = 0xF020;
+    private const int ScRestore = 0xF120;
+
+    private static void CheckTaskbarRestore(MainWindow window)
+    {
+        var handle = window.Handle;
+        SendMessage(handle, WmSysCommand, (IntPtr)ScMinimize, IntPtr.Zero);
+        Application.DoEvents();
+        Check(window.WindowState == FormWindowState.Minimized && window.Visible && window.ShowInTaskbar,
+            "minimizing keeps the main window visible to the taskbar");
+        SendMessage(handle, WmSysCommand, (IntPtr)ScRestore, IntPtr.Zero);
+        Application.DoEvents();
+        Check(window.WindowState == FormWindowState.Normal && window.Visible && window.Handle == handle,
+            "native restore returns to the original window registered for keyboard input");
+    }
+
     private static void CheckSelectionTimers()
     {
         var shield = Bound("护盾", Keys.Home);

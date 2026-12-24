@@ -111,6 +111,7 @@ internal static partial class Checks
                 window.Show();
                 Application.DoEvents();
                 KeyboardInput.Register(window.Handle, true);
+                CheckTaskbarRestore(window);
                 KeyboardInput.Register(window.Handle, false);
                 Check(window.Visible, "Windows main window and background input registration");
                 CheckSelectionUi(window, store, loaded);
@@ -120,7 +121,7 @@ internal static partial class Checks
                 CheckPresets(window, store);
                 window.Close();
             }
-            CheckVolumeOutput();
+            CheckSpeech(store);
         }
         finally { Directory.Delete(temp, true); }
         Console.WriteLine(checks + " checks passed.");

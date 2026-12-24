@@ -64,7 +64,7 @@ namespace SkillVoiceTimer
             var heading = new Label { Text = "技能语音提醒", Dock = DockStyle.Fill,
                 Font = new Font(Font.FontFamily, 16, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft };
             layout.Controls.Add(heading, 0, 0);
-            layout.Controls.Add(new Label { Text = "勾选要监听的技能，再点击“开始监听”。最小化到托盘后仍可计时。",
+            layout.Controls.Add(new Label { Text = "勾选技能后点击“开始监听”。最小化后仍会提醒，单击任务栏按钮可恢复窗口。",
                 Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 1);
             var presets = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
             var newPreset = MakeButton("新建预设");
@@ -138,10 +138,7 @@ namespace SkillVoiceTimer
             trayListen.Click += (s, e) => ToggleListening();
             tray.ContextMenuStrip = trayMenu;
             tray.DoubleClick += (s, e) => RestoreWindow();
-            Resize += (s, e) =>
-            {
-                if (WindowState == FormWindowState.Minimized) { tray.Visible = true; Hide(); }
-            };
+            Resize += (s, e) => tray.Visible = WindowState == FormWindowState.Minimized;
             pulse.Tick += (s, e) => TickTimers();
             RefreshPresetBox();
             Populate(CurrentSkills.FirstOrDefault());
@@ -211,10 +208,8 @@ namespace SkillVoiceTimer
 
         private void RestoreWindow()
         {
-            Show();
             WindowState = FormWindowState.Normal;
             Activate();
-            tray.Visible = false;
         }
 
         private void EditSkill(Skill original)
@@ -390,7 +385,7 @@ namespace SkillVoiceTimer
 
         private void Alert(string title, Exception ex)
         {
-            if (!Visible) RestoreWindow();
+            if (WindowState == FormWindowState.Minimized) RestoreWindow();
             status.Text = title;
             MessageBox.Show(this, title + Environment.NewLine + ex.GetBaseException().Message, Text,
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -420,7 +415,7 @@ namespace SkillVoiceTimer
                 var due = timers.TakeDue(now, !voice.Busy);
                 if (due != null) Speak(due.Name);
             }
-            if (Visible)
+            if (Visible && WindowState != FormWindowState.Minimized)
             {
                 foreach (DataGridViewRow row in list.Rows)
                 {

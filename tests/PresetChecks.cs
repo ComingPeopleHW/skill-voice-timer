@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Speech.AudioFormat;
 using System.Speech.Synthesis;
 using System.Threading;
@@ -140,7 +142,41 @@ internal static partial class Checks
         }
     }
 
-    private static void CheckVolumeOutput()
+    private static void CheckMinimizedReminder(SkillStore store)
+    {
+        var skill = new Skill { Name = "Shield", Key = Keys.F1, Duration = 1 };
+        var settings = TimerSettings.FromSkills(new List<Skill> { skill });
+        using (var audio = new MemoryStream())
+        using (var window = new MainWindow(store, settings))
+        {
+            window.Show();
+            var engine = new SpeechSynthesizer();
+            engine.SetOutputToAudioStream(audio, new SpeechAudioFormatInfo(16000, AudioBitsPerSample.Sixteen, AudioChannel.Mono));
+            var speaker = new Voice(engine, action => window.BeginInvoke(action));
+            // Use an in-memory output on CI, where there may be no Chinese voice or sound device.
+            const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(MainWindow).GetField("voice", fields).SetValue(window, speaker);
+            var timers = (SkillTimers)typeof(MainWindow).GetField("timers", fields).GetValue(window);
+            var layout = (TableLayoutPanel)window.Controls[0];
+            var listen = layout.Controls.OfType<FlowLayoutPanel>().SelectMany(row => row.Controls.OfType<Button>())
+                .Single(button => button.Text == "开始监听");
+            listen.PerformClick();
+            SendMessage(window.Handle, WmSysCommand, (IntPtr)ScMinimize, IntPtr.Zero);
+            Press(timers, skill.Key, 0);
+            var wait = Stopwatch.StartNew();
+            while ((speaker.Busy || audio.Length == 0) && wait.ElapsedMilliseconds < 10000)
+            {
+                Application.DoEvents();
+                Thread.Sleep(10);
+            }
+            Check(window.WindowState == FormWindowState.Minimized && listen.Text == "暂停监听" &&
+                timers.Status(skill.Binding, 10000) == "已提醒" && !speaker.Busy && audio.Length > 0,
+                "the minimized window stays listening and dispatches a timed speech reminder");
+            window.Close();
+        }
+    }
+
+    private static void CheckSpeech(SkillStore store)
     {
         using (var inventory = new SpeechSynthesizer())
             if (!inventory.GetInstalledVoices().Any(v => v.Enabled))
@@ -148,6 +184,7 @@ internal static partial class Checks
                 Console.WriteLine("No installed desktop voice; audio rendering check skipped.");
                 return;
             }
+        CheckMinimizedReminder(store);
         double loud = SpeechEnergy(100);
         double quiet = SpeechEnergy(25);
         double mute = SpeechEnergy(0);

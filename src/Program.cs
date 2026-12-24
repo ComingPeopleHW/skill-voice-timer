@@ -17,7 +17,7 @@ namespace SkillVoiceTimer
             {
                 if (!first)
                 {
-                    MessageBox.Show("技能语音提醒已在运行，可从任务栏通知区域打开。", "技能语音提醒");
+                    MessageBox.Show("技能语音提醒已在运行，请从任务栏打开主窗口。", "技能语音提醒");
                     return;
                 }
                 var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SkillVoiceTimer");
