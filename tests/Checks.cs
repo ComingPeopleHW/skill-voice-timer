@@ -23,7 +23,15 @@ internal static partial class Checks
     }
 
     [STAThread]
-    private static void Main()
+    private static int Main()
+    {
+        // Never leave a Windows error dialog waiting for a click on a headless CI runner.
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+        try { RunChecks(); return 0; }
+        catch (Exception error) { Console.Error.WriteLine(error); return 1; }
+    }
+
+    private static void RunChecks()
     {
         Application.EnableVisualStyles();
         var a = new Skill { Name = "护盾", Key = Keys.F1, Duration = 60, Lead = 5 };
