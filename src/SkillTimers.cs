@@ -5,9 +5,10 @@ using System.Windows.Forms;
 
 namespace SkillVoiceTimer
 {
+    internal enum ReminderState { Pending, Announced, Reserved, Disabled, Idle, Queued }
+
     internal sealed class SkillTimers
     {
-        private enum ReminderState { Pending, Announced, Reserved }
 
         private sealed class Cast
         {
@@ -140,14 +141,35 @@ namespace SkillVoiceTimer
 
         public string Status(Keys binding, long now)
         {
+            long remaining;
+            var state = GetState(binding, now, out remaining);
+            return state == ReminderState.Pending ? ((remaining + 999) / 1000) + " 秒后提醒" : StateLabel(state);
+        }
+
+        internal static string StateLabel(ReminderState state)
+        {
+            switch (state)
+            {
+                case ReminderState.Disabled: return "未勾选";
+                case ReminderState.Idle: return "等待按键";
+                case ReminderState.Reserved: return "本轮已留用";
+                case ReminderState.Announced: return "已提醒";
+                case ReminderState.Queued: return "等待播报";
+                default: throw new ArgumentOutOfRangeException(nameof(state));
+            }
+        }
+
+        internal ReminderState GetState(Keys binding, long now, out long remaining)
+        {
+            remaining = 0;
             Skill skill;
-            if (!bindings.TryGetValue(binding, out skill)) return "未勾选";
+            if (!bindings.TryGetValue(binding, out skill)) return ReminderState.Disabled;
             Cast cast;
-            if (!casts.TryGetValue(skill.Id, out cast)) return "等待按键";
-            if (cast.State == ReminderState.Reserved) return "本轮已留用";
-            if (cast.State == ReminderState.Announced) return "已提醒";
-            if (now >= cast.Due) return "等待播报";
-            return ((cast.Due - now + 999) / 1000) + " 秒后提醒";
+            if (!casts.TryGetValue(skill.Id, out cast)) return ReminderState.Idle;
+            if (cast.State != ReminderState.Pending) return cast.State;
+            if (now >= cast.Due) return ReminderState.Queued;
+            remaining = cast.Due - now;
+            return ReminderState.Pending;
         }
 
         public void Clear() { casts.Clear(); held.Clear(); modifierKeysDown.Clear(); pendingModifierShortcut = Keys.None; }

@@ -121,7 +121,7 @@ internal static partial class Checks
                 CheckPresets(window, store);
                 window.Close();
             }
-            CheckSpeech(store);
+            CheckListeningWindowAndSpeech(new SkillStore(Path.Combine(temp, "window.xml")));
         }
         finally { Directory.Delete(temp, true); }
         Console.WriteLine(checks + " checks passed.");

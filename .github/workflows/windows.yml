@@ -14,19 +14,25 @@ jobs:
       - name: Build app and checks
         run: dotnet build tests/SkillVoiceTimer.Checks.csproj -c Release
       - name: Exercise timers, settings and Windows UI
+        timeout-minutes: 3
         shell: pwsh
         env:
           SKILL_TIMER_EDITOR_PREVIEW: shortcut-editor.png
           SKILL_TIMER_MAIN_PREVIEW: main.png
+          SKILL_TIMER_DARK_PREVIEW: dark.png
+          SKILL_TIMER_MINI_PREVIEW: mini.png
           SKILL_TIMER_RECORDING_PREVIEW: recording.png
           SKILL_TIMER_LINK_PREVIEW: linked-skills.png
         run: ./tests/bin/Release/net48/SkillVoiceTimer.Checks.exe
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: ShortcutEditorPreview
           path: |
             shortcut-editor.png
             main.png
+            dark.png
+            mini.png
             recording.png
             linked-skills.png
           if-no-files-found: error

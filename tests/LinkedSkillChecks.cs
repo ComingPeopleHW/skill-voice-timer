@@ -90,6 +90,11 @@ internal static partial class Checks
                 "editor offers other skills in the preset with a three-second default");
             target.SelectedIndex = 1;
             Check(buffer.Enabled && fields.OfType<Label>().Any(label => label.Text.Contains("33 秒")), "editor previews the total hold window");
+            var options = fields.OfType<TableLayoutPanel>().SelectMany(group => group.Controls.OfType<RadioButton>()).ToList();
+            options.Single(option => SkillIcon.Sparkles.Equals(option.Tag)).Checked = true;
+            options.Single(option => SkillColor.Purple.Equals(option.Tag)).Checked = true;
+            Check(options.Count(option => option.Checked) == 2 && a.Icon == SkillIcon.Auto && a.Color == SkillColor.Auto,
+                "icon and color are independent and remain staged until save");
             CapturePreview(editor, "SKILL_TIMER_LINK_PREVIEW");
             buffer.Value = 7;
             ((Button)editor.AcceptButton).PerformClick();
@@ -105,16 +110,23 @@ internal static partial class Checks
         store.Save(settings);
         settings = store.Load();
         foreach (var preset in settings.Presets)
+        {
             Check(preset.Skills[0].ReserveForId == preset.Skills[1].Id && preset.Skills[0].BufferSeconds == 7,
                 "saved relation resolves locally after rename, rebind, copy and restart");
-        using (var editor = new SkillEditor(settings.Current.Skills, settings.Current.Skills[0]))
+            Check(preset.Skills[0].Icon == SkillIcon.Sparkles && preset.Skills[0].Color == SkillColor.Purple,
+                "selected artwork survives saving, preset copy and restart");
+        }
+        using (var editor = new SkillEditor(settings.Current.Skills, settings.Current.Skills[0], UiTheme.Dark))
         {
             editor.Show(window);
             var target = ((TableLayoutPanel)editor.Controls[0]).Controls.OfType<ComboBox>().Single();
             Check(target.SelectedItem.ToString().Contains("改名（End）"), "editor restores the renamed and rebound partner");
+            Check(editor.BackColor == UiTheme.Dark.Surface, "editor uses the chosen dark theme");
             target.SelectedIndex = 0;
             ((Button)editor.AcceptButton).PerformClick();
             Check(editor.Result.ReserveForId == null, "selecting no partner removes the relation");
+            Check(editor.Result.Icon == SkillIcon.Sparkles && editor.Result.Color == SkillColor.Purple,
+                "editing a link keeps the icon and color");
         }
         var timers = new SkillTimers();
         timers.Configure(settings.Current.Skills);

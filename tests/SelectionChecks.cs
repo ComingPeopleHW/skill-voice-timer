@@ -110,8 +110,7 @@ internal static partial class Checks
     {
         var layout = (TableLayoutPanel)window.Controls[0];
         var grid = layout.Controls.OfType<DataGridView>().Single();
-        var start = layout.Controls.OfType<FlowLayoutPanel>().SelectMany(p => p.Controls.OfType<Button>())
-            .Single(button => button.Text == "开始监听");
+        var start = Descendants<Button>(window).Single(button => button.Text == "开始监听");
         Check(grid.Rows.Cast<DataGridViewRow>().All(row => Equals(row.Cells["enabled"].Value, true)),
             "old profiles start with all rows checked");
         grid.CurrentCell = grid.Rows[1].Cells["enabled"];
@@ -121,10 +120,9 @@ internal static partial class Checks
         Application.DoEvents();
         Check(!skills[1].Enabled && Equals(grid.Rows[1].Cells["计时状态"].Value, "未勾选") &&
             !store.Load().Current.Skills[1].Enabled && start.Enabled, "checkbox commits immediately, updates row status and saves");
-        grid.CurrentCell = grid.Rows[0].Cells[1];
+        grid.CurrentCell = grid.Rows[0].Cells["技能名"];
         start.Focus();
         Application.DoEvents();
-        CapturePreview(window, "SKILL_TIMER_MAIN_PREVIEW");
 
         using (var editor = new SkillEditor(skills, skills[1]))
         {

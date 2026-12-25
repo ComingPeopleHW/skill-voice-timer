@@ -32,6 +32,8 @@ namespace SkillVoiceTimer
 
     public sealed class TimerSettings
     {
+        public ThemeMode Theme { get; set; } = ThemeMode.System;
+        public MiniOptions Mini { get; set; } = new MiniOptions();
         public int Volume { get; set; } = 100;
         public int ActiveIndex { get; set; }
         public List<SkillPreset> Presets { get; set; } = new List<SkillPreset>();
@@ -48,12 +50,13 @@ namespace SkillVoiceTimer
         // Stage edits before saving. Reuse the same skill objects so unchanged timers keep running.
         internal TimerSettings Draft()
         {
-            return new TimerSettings { Volume = Volume, ActiveIndex = ActiveIndex,
+            return new TimerSettings { Volume = Volume, ActiveIndex = ActiveIndex, Theme = Theme, Mini = Mini.Copy(),
                 Presets = Presets.Select(p => new SkillPreset { Name = p.Name, Skills = p.Skills }).ToList() };
         }
 
         internal void Validate()
         {
+            if (Mini == null) Mini = new MiniOptions();
             if (Volume < 0 || Volume > 100) throw new InvalidDataException("播报音量应在 0 到 100 之间。");
             if (ActiveIndex < 0 || ActiveIndex >= Presets.Count) throw new InvalidDataException("当前预设无效。");
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

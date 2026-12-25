@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Speech.AudioFormat;
 using System.Speech.Synthesis;
 using System.Threading;
@@ -12,7 +11,7 @@ using SkillVoiceTimer;
 
 internal static partial class Checks
 {
-    private static void SubmitPreset(Button action, Action<PresetEditor> fill)
+    private static void SubmitPreset(ToolStripMenuItem action, Action<PresetEditor> fill)
     {
         Exception failure = null;
         using (var click = new System.Windows.Forms.Timer { Interval = 30 })
@@ -35,15 +34,16 @@ internal static partial class Checks
     private static void CheckPresets(MainWindow window, SkillStore store)
     {
         var layout = (TableLayoutPanel)window.Controls[0];
-        var controls = layout.Controls.OfType<FlowLayoutPanel>().SelectMany(p => p.Controls.Cast<Control>()).ToArray();
-        var selector = controls.OfType<ComboBox>().Single();
-        var volume = controls.OfType<NumericUpDown>().Single();
-        var add = controls.OfType<Button>().Single(button => button.Text == "新建预设");
-        var rename = controls.OfType<Button>().Single(button => button.Text == "重命名");
-        var delete = controls.OfType<Button>().Single(button => button.Text == "删除预设");
+        var selector = Descendants<ComboBox>(window).Single();
+        var volume = Descendants<VolumeSlider>(window).Single();
+        var menu = Descendants<Button>(window).Single(button => button.AccessibleName == "管理预设").ContextMenuStrip;
+        var add = MenuItem(menu, "新建预设");
+        var rename = MenuItem(menu, "重命名");
+        var delete = MenuItem(menu, "删除预设");
         var grid = layout.Controls.OfType<DataGridView>().Single();
         Check(selector.Items.Count == 1 && !delete.Enabled && volume.Value == 100, "single default preset at original speech volume");
         volume.Value = 35;
+        Check(store.Load().Volume == 35, "changing the volume slider immediately saves the new level");
         grid.Rows[1].Cells["enabled"].Value = false;
         SubmitPreset(add, dialog =>
         {
@@ -85,10 +85,8 @@ internal static partial class Checks
         using (var reopened = new MainWindow(store, store.Load()))
         {
             reopened.Show();
-            var rows = ((TableLayoutPanel)reopened.Controls[0]).Controls.OfType<FlowLayoutPanel>();
-            var restored = rows.SelectMany(row => row.Controls.Cast<Control>()).ToArray();
-            Check((string)restored.OfType<ComboBox>().Single().SelectedItem == "周常 Boss" &&
-                restored.OfType<NumericUpDown>().Single().Value == 0, "restart restores last preset and mute");
+            Check(Descendants<ComboBox>(reopened).Single().Text == "周常 Boss" &&
+                Descendants<VolumeSlider>(reopened).Single().Value == 0, "restart restores last preset and mute");
             reopened.Close();
         }
         var saved = store.Load();
@@ -142,6 +140,16 @@ internal static partial class Checks
         }
     }
 
+    // Use an in-memory output on CI, where there may be no Chinese voice or sound device.
+    private static Voice InstallTestVoice(MainWindow window, Stream audio)
+    {
+        var engine = new SpeechSynthesizer();
+        engine.SetOutputToAudioStream(audio, new SpeechAudioFormatInfo(16000, AudioBitsPerSample.Sixteen, AudioChannel.Mono));
+        var speaker = new Voice(engine, action => window.BeginInvoke(action));
+        typeof(MainWindow).GetField("voice", WindowMembers).SetValue(window, speaker);
+        return speaker;
+    }
+
     private static void CheckMinimizedReminder(SkillStore store)
     {
         var skill = new Skill { Name = "Shield", Key = Keys.F1, Duration = 1 };
@@ -150,16 +158,9 @@ internal static partial class Checks
         using (var window = new MainWindow(store, settings))
         {
             window.Show();
-            var engine = new SpeechSynthesizer();
-            engine.SetOutputToAudioStream(audio, new SpeechAudioFormatInfo(16000, AudioBitsPerSample.Sixteen, AudioChannel.Mono));
-            var speaker = new Voice(engine, action => window.BeginInvoke(action));
-            // Use an in-memory output on CI, where there may be no Chinese voice or sound device.
-            const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
-            typeof(MainWindow).GetField("voice", fields).SetValue(window, speaker);
-            var timers = (SkillTimers)typeof(MainWindow).GetField("timers", fields).GetValue(window);
-            var layout = (TableLayoutPanel)window.Controls[0];
-            var listen = layout.Controls.OfType<FlowLayoutPanel>().SelectMany(row => row.Controls.OfType<Button>())
-                .Single(button => button.Text == "开始监听");
+            var speaker = InstallTestVoice(window, audio);
+            var timers = WindowField<SkillTimers>(window, "timers");
+            var listen = Descendants<Button>(window).Single(button => button.Text == "开始监听");
             listen.PerformClick();
             SendMessage(window.Handle, WmSysCommand, (IntPtr)ScMinimize, IntPtr.Zero);
             Press(timers, skill.Key, 0);
@@ -176,14 +177,15 @@ internal static partial class Checks
         }
     }
 
-    private static void CheckSpeech(SkillStore store)
+    private static void CheckListeningWindowAndSpeech(SkillStore store)
     {
         using (var inventory = new SpeechSynthesizer())
             if (!inventory.GetInstalledVoices().Any(v => v.Enabled))
             {
-                Console.WriteLine("No installed desktop voice; audio rendering check skipped.");
+                Console.WriteLine("No installed desktop voice; listening window and speech checks skipped.");
                 return;
             }
+        CheckWindowFeatures(store);
         CheckMinimizedReminder(store);
         double loud = SpeechEnergy(100);
         double quiet = SpeechEnergy(25);

@@ -7,96 +7,32 @@ using System.Windows.Forms;
 
 namespace SkillVoiceTimer
 {
-    internal sealed class MainWindow : Form
+    internal sealed partial class MainWindow : Form
     {
         private readonly SkillStore store;
         private TimerSettings settings;
         private List<Skill> CurrentSkills { get { return settings.Current.Skills; } }
-        private readonly ComboBox presetBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList,
-            Width = 170, AccessibleName = "当前预设" };
-        private readonly NumericUpDown volumeBox = new NumericUpDown { Minimum = 0, Maximum = 100,
-            Increment = 5, Width = 58, AccessibleName = "语音音量百分比" };
-        private readonly Button deletePreset = MakeButton("删除预设");
-        private bool updatingPresets;
         private readonly SkillTimers timers = new SkillTimers();
         private readonly Stopwatch clock = Stopwatch.StartNew();
         private readonly Timer pulse = new Timer { Interval = 100 };
-        private readonly DataGridView list = new DataGridView {
-            Dock = DockStyle.Fill, AllowUserToAddRows = false, AllowUserToDeleteRows = false,
-            AllowUserToResizeRows = false, RowHeadersVisible = false, MultiSelect = false,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect, BackgroundColor = SystemColors.Window,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, AccessibleName = "技能列表"
-        };
-        private readonly Button listen = MakeButton("开始监听");
-        private readonly Button edit = MakeButton("编辑");
-        private readonly Button remove = MakeButton("删除");
-        private readonly Button preview = MakeButton("试听");
-        private readonly Label status = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
+        private readonly SkillGrid list;
         private readonly NotifyIcon tray = new NotifyIcon { Icon = SystemIcons.Information, Text = "技能语音提醒" };
         private readonly ContextMenuStrip trayMenu = new ContextMenuStrip();
         private readonly ToolStripMenuItem trayListen = new ToolStripMenuItem("开始监听");
+        private readonly ToolStripMenuItem through = new ToolStripMenuItem("鼠标穿透");
         private Voice voice;
-        private bool listening;
-        private bool modal;
-        private bool closing;
+        private MiniWindow mini;
+        private UiTheme theme;
+        private FormWindowState restoreState;
+        private bool listening, modal, closing, updatingPresets;
 
         public MainWindow(SkillStore store, TimerSettings settings)
         {
             this.store = store;
             this.settings = settings;
             timers.Configure(CurrentSkills);
-            Text = "技能语音提醒";
-            Icon = SystemIcons.Information;
-            Font = SystemFonts.MessageBoxFont;
-            AutoScaleMode = AutoScaleMode.Dpi;
-            StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(780, 465);
-            MinimumSize = new Size(730, 400);
-            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(18), RowCount = 6, ColumnCount = 1 };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
-            Controls.Add(layout);
-            var heading = new Label { Text = "技能语音提醒", Dock = DockStyle.Fill,
-                Font = new Font(Font.FontFamily, 16, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft };
-            layout.Controls.Add(heading, 0, 0);
-            layout.Controls.Add(new Label { Text = "勾选技能后点击“开始监听”。最小化后仍会提醒，单击任务栏按钮可恢复窗口。",
-                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 1);
-            var presets = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
-            var newPreset = MakeButton("新建预设");
-            var renamePreset = MakeButton("重命名");
-            presets.Controls.AddRange(new Control[] {
-                new Label { Text = "当前预设", AutoSize = true, Margin = new Padding(0, 9, 6, 0) }, presetBox,
-                newPreset, renamePreset, deletePreset });
-            presetBox.Margin = new Padding(0, 6, 10, 0);
-            layout.Controls.Add(presets, 0, 2);
-            var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
-            var add = MakeButton("添加技能");
-            bar.Controls.AddRange(new Control[] { listen, add, edit, remove, preview });
-            bar.Controls.Add(new Label { Text = "语音音量", AutoSize = true, Margin = new Padding(10, 12, 4, 0) });
-            volumeBox.Margin = new Padding(0, 8, 2, 0);
-            volumeBox.Value = settings.Volume;
-            bar.Controls.Add(volumeBox);
-            bar.Controls.Add(new Label { Text = "%", AutoSize = true, Margin = new Padding(0, 11, 0, 0) });
-            layout.Controls.Add(bar, 0, 3);
-            list.Columns.Add(new DataGridViewCheckBoxColumn {
-                Name = "enabled", HeaderText = "监听", Width = 55, AutoSizeMode = DataGridViewAutoSizeColumnMode.None
-            });
-            string[] columns = { "技能名", "技能键", "持续时间", "提前提醒", "计时状态" };
-            int[] weights = { 130, 165, 85, 85, 130 };
-            for (int i = 0; i < columns.Length; i++)
-                list.Columns.Add(new DataGridViewTextBoxColumn { Name = columns[i], HeaderText = columns[i],
-                    FillWeight = weights[i], ReadOnly = true, SortMode = DataGridViewColumnSortMode.NotSortable });
-            layout.Controls.Add(list, 0, 4);
-            layout.Controls.Add(status, 0, 5);
-
-            newPreset.Click += (s, e) => EditPreset(false);
-            renamePreset.Click += (s, e) => EditPreset(true);
-            deletePreset.Click += (s, e) => RemovePreset();
+            list = new SkillGrid(uiFont, DisplayFor, PartnerOf);
+            BuildLayout();
             presetBox.SelectedIndexChanged += (s, e) =>
             {
                 if (updatingPresets || presetBox.SelectedIndex < 0 || presetBox.SelectedIndex == this.settings.ActiveIndex) return;
@@ -104,27 +40,35 @@ namespace SkillVoiceTimer
                 next.ActiveIndex = presetBox.SelectedIndex;
                 ApplyPresets(next, true);
             };
+            volumeBox.Value = settings.Volume;
+            percent.Text = settings.Volume + "%";
             volumeBox.ValueChanged += (s, e) =>
             {
-                if (volumeBox.Value == this.settings.Volume) return;
-                var next = this.settings.Draft();
-                next.Volume = (int)volumeBox.Value;
-                if (!SaveSettings(next)) volumeBox.Value = this.settings.Volume;
+                percent.Text = volumeBox.Value + "%";
+                if (!volumeBox.Capture) SaveVolume();
             };
+            volumeBox.MouseCaptureChanged += (s, e) => { if (!volumeBox.Capture) SaveVolume(); };
+            compact.Click += (s, e) => ShowMini();
             listen.Click += (s, e) => ToggleListening();
             add.Click += (s, e) => EditSkill(null);
-            edit.Click += (s, e) => { if (Selected != null) EditSkill(Selected); };
-            remove.Click += (s, e) => RemoveSkill();
-            preview.Click += (s, e) =>
+            preview.Click += (s, e) => PreviewSkill();
+            list.CellMouseClick += (s, e) =>
             {
-                var selected = Selected;
-                if (selected == null || !OpenVoice() || voice.Busy) return;
-                Speak(selected.Name);
+                if (e.Button == MouseButtons.Left && e.RowIndex >= 0 && e.ColumnIndex == list.Columns["edit"].Index)
+                    EditSkill((Skill)list.Rows[e.RowIndex].Tag);
             };
             list.CellDoubleClick += (s, e) =>
             {
-                if (e.RowIndex >= 0 && e.ColumnIndex > 0) EditSkill((Skill)list.Rows[e.RowIndex].Tag);
+                if (e.RowIndex >= 0 && e.ColumnIndex >= list.Columns["技能名"].Index && e.ColumnIndex < list.Columns["edit"].Index)
+                    EditSkill((Skill)list.Rows[e.RowIndex].Tag);
             };
+            list.KeyDown += (s, e) =>
+            {
+                if (Selected == null || e.Modifiers != Keys.None) return;
+                if (e.KeyCode == Keys.F2) { e.Handled = true; EditSkill(Selected); }
+                if (e.KeyCode == Keys.Delete) { e.Handled = true; RemoveSkill(); }
+            };
+            list.Reorder += MoveSkill;
             list.SelectionChanged += (s, e) => UpdateActions();
             list.CurrentCellDirtyStateChanged += (s, e) =>
             {
@@ -132,48 +76,107 @@ namespace SkillVoiceTimer
                     list.CommitEdit(DataGridViewDataErrorContexts.Commit);
             };
             list.CellValueChanged += OnSkillChecked;
-            trayMenu.Items.Add("打开主窗口", null, (s, e) => RestoreWindow());
-            trayMenu.Items.Add(trayListen);
-            trayMenu.Items.Add("退出", null, (s, e) => Close());
-            trayListen.Click += (s, e) => ToggleListening();
-            tray.ContextMenuStrip = trayMenu;
-            tray.DoubleClick += (s, e) => RestoreWindow();
-            Resize += (s, e) => tray.Visible = WindowState == FormWindowState.Minimized;
+            Resize += (s, e) =>
+            {
+                if (closing) return;
+                tray.Visible = WindowState == FormWindowState.Minimized;
+                if (WindowState == FormWindowState.Minimized) return;
+                restoreState = WindowState;
+                if (mini != null && mini.Visible) mini.Hide();
+            };
             pulse.Tick += (s, e) => TickTimers();
             RefreshPresetBox();
             Populate(CurrentSkills.FirstOrDefault());
+            ActiveControl = listen.Enabled ? (Control)listen : add;
             pulse.Start();
         }
 
-        private static Button MakeButton(string text)
+        private Skill Selected { get { return list.CurrentRow?.Tag as Skill; } }
+
+        private Skill PartnerOf(Skill skill)
         {
-            return new Button { Text = text, AutoSize = true, MinimumSize = new Size(64, 30),
-                Margin = new Padding(0, 4, 8, 4), UseVisualStyleBackColor = true };
+            return skill.ReserveForId.HasValue ? CurrentSkills.FirstOrDefault(s => s.Id == skill.ReserveForId) : null;
         }
 
-        private Skill Selected { get { return list.CurrentRow?.Tag as Skill; } }
+        private TimerDisplay DisplayFor(Skill skill)
+        {
+            return new TimerDisplay(timers, skill, clock.ElapsedMilliseconds, listening, PartnerOf(skill));
+        }
 
         private void Populate(Skill selected)
         {
             list.Rows.Clear();
             foreach (var skill in CurrentSkills)
             {
-                int index = list.Rows.Add(skill.Enabled, skill.Name, KeyChoices.Label(skill.Binding),
-                    skill.Duration + " 秒", skill.Lead + " 秒", timers.Status(skill.Binding, clock.ElapsedMilliseconds));
+                var keys = KeyChoices.Label(skill.Binding);
+                var timing = SkillGrid.Timing(skill);
+                int index = list.Rows.Add("", skill.Enabled, skill.Name, keys, timing,
+                    timers.Status(skill.Binding, clock.ElapsedMilliseconds), "编辑");
                 var row = list.Rows[index];
                 row.Tag = skill;
-                if (skill == selected) list.CurrentCell = row.Cells[1];
+                row.Cells["grip"].ToolTipText = "拖动调整顺序";
+                row.Cells["edit"].ToolTipText = "编辑技能 · 右键查看更多操作";
+                row.Cells["技能键"].ToolTipText = keys;
+                row.Cells["持续时间"].ToolTipText = timing;
+                var partner = PartnerOf(skill);
+                row.Cells["技能名"].ToolTipText = skill.Name +
+                    (partner == null ? "" : Environment.NewLine + SkillGrid.LinkLabel(skill, partner));
+                if (skill == selected) list.CurrentCell = row.Cells["技能名"];
             }
             RefreshListeningStatus();
             UpdateActions();
         }
 
+        private void MoveSelected(int delta)
+        {
+            if (Selected != null) MoveSkill(list.CurrentRow.Index, list.CurrentRow.Index + delta);
+        }
+
+        private void MoveSkill(int from, int to)
+        {
+            if (from == to || from < 0 || to < 0 || from >= CurrentSkills.Count || to >= CurrentSkills.Count) return;
+            var updated = new List<Skill>(CurrentSkills);
+            var skill = updated[from];
+            updated.RemoveAt(from);
+            updated.Insert(to, skill);
+            Apply(updated, skill);
+        }
+
+        private void SaveVolume()
+        {
+            if (closing || volumeBox.Value == settings.Volume) return;
+            var next = settings.Draft();
+            next.Volume = volumeBox.Value;
+            if (!SaveSettings(next)) volumeBox.Value = settings.Volume;
+        }
+
+        private void PreviewSkill()
+        {
+            var selected = Selected;
+            if (selected != null && OpenVoice() && !voice.Busy) Speak(selected.Name);
+        }
+
+        private void ShowMini()
+        {
+            if (mini == null || mini.IsDisposed)
+                mini = new MiniWindow(settings.Mini, theme, DisplayFor, RestoreWindow, options =>
+                {
+                    var next = settings.Draft();
+                    next.Mini = options;
+                    SaveSettings(next);
+                });
+            mini.UpdateSkills(settings.Current, listening);
+            restoreState = WindowState;
+            WindowState = FormWindowState.Minimized;
+            mini.Show();
+        }
+
         private void OnSkillChecked(object sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex < 0 || e.ColumnIndex != 0) return;
+            if (e.RowIndex < 0 || e.ColumnIndex != list.Columns["enabled"].Index) return;
             var row = list.Rows[e.RowIndex];
             var skill = row.Tag as Skill;
-            bool enabled = Equals(row.Cells[0].Value, true);
+            bool enabled = Equals(row.Cells["enabled"].Value, true);
             if (skill == null || skill.Enabled == enabled) return;
 
             skill.Enabled = enabled;
@@ -181,7 +184,7 @@ namespace SkillVoiceTimer
             catch (Exception ex)
             {
                 skill.Enabled = !enabled;
-                row.Cells[0].Value = skill.Enabled;
+                row.Cells["enabled"].Value = skill.Enabled;
                 Alert("监听选项保存失败。", ex);
                 return;
             }
@@ -194,21 +197,22 @@ namespace SkillVoiceTimer
         private void RefreshListeningStatus()
         {
             string state = listening ? "正在监听" : "监听已暂停";
-            string detail = !timers.HasEnabledBindings ? "等待勾选技能" : "已勾选 " + CurrentSkills.Count(s => s.Enabled) + "/" + CurrentSkills.Count;
-            status.Text = state + "  ·  " + settings.Current.Name + "  ·  " + detail;
+            status.Text = "已勾选 " + CurrentSkills.Count(s => s.Enabled) + " / " + CurrentSkills.Count + " 个技能";
             tray.Text = state + " · " + settings.Current.Name;
+            header.Invalidate();
+            list.InvalidateColumn(list.Columns["计时状态"].Index);
+            if (mini != null && mini.Visible) mini.UpdateSkills(settings.Current, listening);
         }
 
         private void UpdateActions()
         {
-            edit.Enabled = remove.Enabled = Selected != null;
             preview.Enabled = Selected != null && (voice == null || !voice.Busy);
             listen.Enabled = trayListen.Enabled = listening || timers.HasEnabledBindings;
         }
 
         private void RestoreWindow()
         {
-            WindowState = FormWindowState.Normal;
+            WindowState = restoreState == FormWindowState.Maximized ? restoreState : FormWindowState.Normal;
             Activate();
         }
 
@@ -217,7 +221,7 @@ namespace SkillVoiceTimer
             modal = true;
             try
             {
-                using (var editor = new SkillEditor(CurrentSkills, original))
+                using (var editor = new SkillEditor(CurrentSkills, original, theme))
                 {
                     if (editor.ShowDialog(this) != DialogResult.OK) return;
                     var updated = new List<Skill>(CurrentSkills);
@@ -280,7 +284,7 @@ namespace SkillVoiceTimer
             modal = true;
             try
             {
-                using (var dialog = new PresetEditor(settings, rename))
+                using (var dialog = new PresetEditor(settings, rename, theme))
                 {
                     if (dialog.ShowDialog(this) != DialogResult.OK) return;
                     var next = settings.Draft();
@@ -378,6 +382,7 @@ namespace SkillVoiceTimer
                 timers.Clear();
                 if (voice != null) voice.Cancel();
             }
+            listen.Symbol = listening ? Glyph.Pause : Glyph.Play;
             listen.Text = trayListen.Text = listening ? "暂停监听" : "开始监听";
             RefreshListeningStatus();
             UpdateActions();
@@ -393,15 +398,20 @@ namespace SkillVoiceTimer
 
         protected override void WndProc(ref Message m)
         {
+            const int WmSettingChange = 0x001a;
+            if (m.Msg == WmSettingChange && !closing && theme != null && settings.Theme == ThemeMode.System &&
+                theme != UiTheme.Resolve(settings.Theme)) ApplyTheme();
             if (m.Msg == KeyboardInput.WmInput && listening)
             {
                 Keys key;
                 bool released;
                 if (KeyboardInput.Read(m.LParam, out key, out released))
                 {
-                    bool togglingCheckbox = key == Keys.Space && list.ContainsFocus && list.CurrentCell is DataGridViewCheckBoxCell;
-                    bool editingSettings = presetBox.ContainsFocus || volumeBox.ContainsFocus;
-                    timers.KeyEvent(key, released, !modal && !togglingCheckbox && !editingSettings, clock.ElapsedMilliseconds);
+                    bool listCommand = list.ContainsFocus && (key == Keys.F2 || key == Keys.Delete ||
+                        (key == Keys.Space && list.CurrentCell is DataGridViewCheckBoxCell));
+                    bool editingSettings = presetBox.ContainsFocus || volumeBox.ContainsFocus || listCommand ||
+                        themes.Visible || presets.Visible || actions.Visible || trayMenu.Visible;
+                    timers.KeyEvent(key, released, !modal && !editingSettings, clock.ElapsedMilliseconds);
                 }
             }
             base.WndProc(ref m);
@@ -415,6 +425,7 @@ namespace SkillVoiceTimer
                 var due = timers.TakeDue(now, !voice.Busy);
                 if (due != null) Speak(due.Name);
             }
+            if (mini != null && mini.Visible) mini.RefreshTimers();
             if (Visible && WindowState != FormWindowState.Minimized)
             {
                 foreach (DataGridViewRow row in list.Rows)
@@ -422,6 +433,8 @@ namespace SkillVoiceTimer
                     string current = timers.Status(((Skill)row.Tag).Binding, now);
                     var cell = row.Cells["计时状态"];
                     if (!Equals(cell.Value, current)) cell.Value = current;
+                    else if (listening && row.Displayed && timers.GetState(((Skill)row.Tag).Binding, now, out _) == ReminderState.Pending)
+                        list.InvalidateCell(cell);
                 }
                 UpdateActions();
             }
@@ -442,7 +455,14 @@ namespace SkillVoiceTimer
                 if (voice != null) voice.Dispose();
                 tray.Visible = false;
                 tray.Dispose();
+                mini?.Dispose();
                 trayMenu.Dispose();
+                actions.Dispose();
+                themes.Dispose();
+                presets.Dispose();
+                tips.Dispose();
+                heading.Dispose();
+                uiFont.Dispose();
             }
             base.Dispose(disposing);
         }

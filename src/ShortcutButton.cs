@@ -23,7 +23,9 @@ namespace SkillVoiceTimer
             this.otherBindings = otherBindings;
             Binding = current;
             ImeMode = ImeMode.Disable;
-            AccessibleDescription = "点击后按下技能快捷键，Esc 取消录入。";
+            AutoEllipsis = true;
+            UseMnemonic = false;
+            AccessibleDescription = "点击后按下单键或组合键。轻按 Esc 取消，长按 Esc 可绑定。";
             UpdateCaption();
         }
 

@@ -91,6 +91,7 @@ internal static partial class Checks
         var legacy = migration.Current.Skills.Single();
         Check(legacy.Id != Guid.Empty && legacy.ReserveForId == null && legacy.BufferSeconds == 3,
             "legacy skills receive local IDs and default to independent reminders");
+        Check(legacy.Icon == SkillIcon.Auto && legacy.Color == SkillColor.Auto, "legacy skills default to automatic artwork");
         Check(legacy.Binding == (Keys.F1 | Keys.Shift | Keys.Control) && legacy.Enabled, "v0.2 named XML bindings load enabled");
 
         File.WriteAllText(path, originalXml.Replace("<Duration>", "<Enabled>false</Enabled><Duration>"));

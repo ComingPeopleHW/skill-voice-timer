@@ -8,6 +8,10 @@ using System.Xml.Serialization;
 
 namespace SkillVoiceTimer
 {
+    // Auto is zero so existing profiles can load without a migration.
+    public enum SkillIcon { Auto, Shield, Sparkles, Sword, Target, Wind, Bolt }
+    public enum SkillColor { Auto, Blue, Purple, Orange, Green }
+
     public sealed class Skill
     {
         // IDs are local to a preset. Older XML gets an ID when deserialized.
@@ -16,6 +20,10 @@ namespace SkillVoiceTimer
         [DefaultValue(3)]
         public int BufferSeconds { get; set; } = 3;
         public string Name { get; set; }
+        [DefaultValue(SkillIcon.Auto)]
+        public SkillIcon Icon { get; set; }
+        [DefaultValue(SkillColor.Auto)]
+        public SkillColor Color { get; set; }
         [DefaultValue(true)]
         public bool Enabled { get; set; } = true;
         [XmlIgnore]
