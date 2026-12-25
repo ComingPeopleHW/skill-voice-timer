@@ -170,8 +170,7 @@ namespace SkillVoiceTimer
         private void DrawShortcut(Graphics g, string label, Rectangle bounds, Color color)
         {
             var parts = label.Split(new[] { " + " }, StringSplitOptions.None);
-            var widths = parts.Select(k => Math.Max(Px(27), Px(14) +
-                TextRenderer.MeasureText(g, k, detail, Size.Empty, TimerDisplay.TextFlags).Width)).ToArray();
+            var widths = parts.Select(k => Math.Max(Px(27), Px(14) + TimerDisplay.Measure(g, k, detail))).ToArray();
             if (widths.Sum() + Px(18) * (parts.Length - 1) > bounds.Width)
             {
                 TextRenderer.DrawText(g, label, detail, bounds, color, TimerDisplay.TextFlags);

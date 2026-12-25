@@ -16,7 +16,8 @@ namespace SkillVoiceTimer
         private readonly Stopwatch clock = Stopwatch.StartNew();
         private readonly Timer pulse = new Timer { Interval = 100 };
         private readonly SkillGrid list;
-        private readonly NotifyIcon tray = new NotifyIcon { Icon = SystemIcons.Information, Text = "技能语音提醒" };
+        private readonly NotifyIcon tray = new NotifyIcon { Text = "技能语音提醒" };
+        private readonly Icon appIcon = Icon.ExtractAssociatedIcon(typeof(MainWindow).Assembly.Location);
         private readonly ContextMenuStrip trayMenu = new ContextMenuStrip();
         private readonly ToolStripMenuItem trayListen = new ToolStripMenuItem("开始监听");
         private readonly ToolStripMenuItem through = new ToolStripMenuItem("鼠标穿透");
@@ -455,6 +456,7 @@ namespace SkillVoiceTimer
                 if (voice != null) voice.Dispose();
                 tray.Visible = false;
                 tray.Dispose();
+                appIcon?.Dispose();
                 mini?.Dispose();
                 trayMenu.Dispose();
                 actions.Dispose();

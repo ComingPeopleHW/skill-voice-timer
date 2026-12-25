@@ -130,13 +130,36 @@ namespace SkillVoiceTimer
             UiTheme.FillRound(g, Focused && ShowFocusCues ? Theme.Accent : primary && Enabled ? bg : Theme.Border, ClientRectangle, r);
             UiTheme.FillRound(g, bg, Rectangle.Inflate(ClientRectangle, -1, -1), r - 1);
             int icon = Height / 2;
-            int label = Text.Length == 0 ? 0 : TextRenderer.MeasureText(g, Text, Font, Size.Empty, TimerDisplay.TextFlags).Width;
+            int label = Text.Length == 0 ? 0 : TimerDisplay.Measure(g, Text, Font);
             int x = (Width - label - icon - (label > 0 ? r : 0)) / 2;
             Glyphs.Draw(g, Symbol, fg, new Rectangle(x, (Height - icon) / 2, icon, icon));
             if (label > 0)
-                TextRenderer.DrawText(g, Text, Font, new Rectangle(x + icon + r, 0, label + 2, Height), fg, TimerDisplay.TextFlags);
+                TextRenderer.DrawText(g, Text, Font, Rectangle.FromLTRB(x + icon + r, 0, Width - 3, Height), fg, TimerDisplay.TextFlags);
             if (Focused && ShowFocusCues && primary)
                 ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -4, -4), fg, bg);
+        }
+    }
+
+    // Keep native keyboard navigation, accessibility and dropdown behavior. Only paint the closed field.
+    internal sealed class PresetSelector : ComboBox
+    {
+        public UiTheme Theme = UiTheme.Light;
+
+        protected override void WndProc(ref Message m)
+        {
+            const int WmPaint = 0x000F, WmPrintClient = 0x0318;
+            base.WndProc(ref m);
+            if ((m.Msg != WmPaint && m.Msg != WmPrintClient) || !IsHandleCreated || Width < Height) return;
+            using (var g = m.WParam == IntPtr.Zero ? Graphics.FromHwnd(Handle) : Graphics.FromHdc(m.WParam))
+            {
+                int pad = Height / 3;
+                using (var background = new SolidBrush(Theme.Surface)) g.FillRectangle(background, ClientRectangle);
+                UiTheme.FillRound(g, Focused && ShowFocusCues ? Theme.Accent : Theme.Border, ClientRectangle, Height / 5);
+                UiTheme.FillRound(g, Theme.Surface, Rectangle.Inflate(ClientRectangle, -1, -1), Height / 5 - 1);
+                TextRenderer.DrawText(g, Text, Font, new Rectangle(pad, 0, Width - Height - pad, Height), Theme.Text,
+                    TimerDisplay.TextFlags);
+                Glyphs.Draw(g, Glyph.Down, Theme.Muted, new Rectangle(Width - Height * 3 / 4, Height / 4, Height / 2, Height / 2));
+            }
         }
     }
 

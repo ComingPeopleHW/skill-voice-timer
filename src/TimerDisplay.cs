@@ -10,6 +10,13 @@ namespace SkillVoiceTimer
         internal const TextFormatFlags TextFlags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter |
             TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis |
             TextFormatFlags.PreserveGraphicsClipping;
+
+        internal static int Measure(Graphics g, string text, Font font)
+        {
+            // Measure the whole label. Using EndEllipsis with Size.Empty measures a truncated label on Windows.
+            return TextRenderer.MeasureText(g, text, font, new Size(int.MaxValue, int.MaxValue),
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
+        }
         internal readonly string Caption;
         private readonly double fraction;
         private readonly bool urgent, reserved;
@@ -52,7 +59,7 @@ namespace SkillVoiceTimer
                 return;
             }
             var accent = urgent ? theme.Orange : theme.Accent;
-            int textWidth = TextRenderer.MeasureText(g, Caption, font, Size.Empty, TextFlags).Width + 3;
+            int textWidth = Measure(g, Caption, font) + 3;
             int barWidth = bounds.Width - textWidth - font.Height / 2;
             if (barWidth > font.Height)
             {

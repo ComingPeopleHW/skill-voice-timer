@@ -8,6 +8,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <Prefer32Bit>false</Prefer32Bit>
     <ApplicationManifest>src\app.manifest</ApplicationManifest>
+    <ApplicationIcon>src\timer.ico</ApplicationIcon>
     <Version>0.7.0</Version>
   </PropertyGroup>
   <ItemGroup>

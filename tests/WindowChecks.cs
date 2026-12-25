@@ -91,12 +91,35 @@ internal static partial class Checks
             Check(store.Load().Theme == ThemeMode.Dark, "dark theme choice is saved");
             CapturePreview(window, "SKILL_TIMER_DARK_PREVIEW");
 
-            CheckMiniWindow(window);
+            CheckMiniWindow(window, store);
             CheckReordering(grid, store, timers, now);
+            CheckGridDrag(grid, store);
             MenuItem(menu, "跟随系统").PerformClick();
             Check(store.Load().Theme == ThemeMode.System, "returning to the system theme is saved");
             window.Close();
         }
+    }
+
+    private static IntPtr GridPoint(DataGridView grid, int row, string column, bool bottom = false)
+    {
+        var bounds = grid.GetCellDisplayRectangle(grid.Columns[column].Index, row, false);
+        int x = bounds.Left + bounds.Width / 2;
+        int y = bottom ? bounds.Bottom - 5 : bounds.Top + bounds.Height / 2;
+        return (IntPtr)((y << 16) | x);
+    }
+
+    private static void CheckGridDrag(DataGridView grid, SkillStore store)
+    {
+        const uint down = 0x201, move = 0x200, up = 0x202;
+        var start = GridPoint(grid, 0, "grip");
+        var end = GridPoint(grid, 2, "grip", true);
+        SendMessage(grid.Handle, down, (IntPtr)1, start);
+        SendMessage(grid.Handle, move, (IntPtr)1, end);
+        SendMessage(grid.Handle, up, IntPtr.Zero, end);
+        Application.DoEvents();
+        Check(store.Load().Current.Skills[2].Binding == Keys.F1 && ((Skill)grid.Rows[2].Tag).Binding == Keys.F1,
+            "dragging the grip across rows saves the new order");
+        Check(!grid.Capture, "dragging releases the mouse after dropping");
     }
 
     private static void CheckReordering(DataGridView grid, SkillStore store, SkillTimers timers, long now)
@@ -124,7 +147,7 @@ internal static partial class Checks
         return (GetWindowLong(window.Handle, extendedStyle) & transparent) != 0;
     }
 
-    private static void CheckMiniWindow(MainWindow window)
+    private static void CheckMiniWindow(MainWindow window, SkillStore store)
     {
         var handle = window.Handle;
         Descendants<Button>(window).Single(button => button.Text == "迷你窗口").PerformClick();
@@ -133,15 +156,24 @@ internal static partial class Checks
         Check(mini.TopMost && !mini.ShowInTaskbar && window.Visible && window.ShowInTaskbar &&
             window.WindowState == FormWindowState.Minimized, "mini window stays on top with the main taskbar button available");
         CapturePreview(mini, "SKILL_TIMER_MINI_PREVIEW");
+        MenuItem(mini.ContextMenuStrip, "始终置顶").PerformClick();
+        MenuItem(mini.ContextMenuStrip, "不透明度").DropDownItems.OfType<ToolStripMenuItem>()
+            .Single(item => item.Text == "100%").PerformClick();
+        MenuItem(mini.ContextMenuStrip, "技能字号").DropDownItems.OfType<ToolStripMenuItem>()
+            .Single(item => item.Text == "12 pt").PerformClick();
+        var saved = store.Load().Mini;
+        Check(!mini.TopMost && !saved.TopMost && saved.FontSize == 12 && saved.OpacityPercent == 100 &&
+            mini.Opacity == 1, "mini window applies and saves stacking, font and opacity choices");
         var menu = WindowField<ContextMenuStrip>(window, "trayMenu");
         var toggle = MenuItem(menu, "鼠标穿透");
         Check(!ClickThrough(mini), "the mini window starts with mouse interaction enabled");
         toggle.PerformClick();
         Application.DoEvents();
-        Check(ClickThrough(mini), "tray menu enables the mini window's native click-through style");
+        Check(ClickThrough(mini) && (GetWindowLong(mini.Handle, -20) & 0x80000) != 0,
+            "tray menu enables layered click-through even at full opacity");
         toggle.PerformClick();
         Application.DoEvents();
-        Check(!ClickThrough(mini), "tray menu restores mouse interaction");
+        Check(!ClickThrough(mini) && mini.Opacity == 1, "tray menu restores mouse interaction and full opacity");
         toggle.PerformClick();
         SendMessage(handle, WmSysCommand, (IntPtr)ScRestore, IntPtr.Zero);
         Application.DoEvents();
