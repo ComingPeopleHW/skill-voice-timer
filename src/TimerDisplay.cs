@@ -14,7 +14,7 @@ namespace SkillVoiceTimer
         internal static int Measure(Graphics g, string text, Font font)
         {
             // Measure the whole label. Using EndEllipsis with Size.Empty measures a truncated label on Windows.
-            return TextRenderer.MeasureText(g, text, font, new Size(int.MaxValue, int.MaxValue),
+            return TextRenderer.MeasureText(g, text, font, new Size(4096, 512),
                 TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
         }
         internal readonly string Caption;

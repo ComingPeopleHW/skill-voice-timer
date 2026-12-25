@@ -15,7 +15,7 @@ namespace SkillVoiceTimer
         private readonly ToolbarButton add = new ToolbarButton(Glyph.Add, "添加技能");
         private readonly ToolbarButton listen = new ToolbarButton(Glyph.Play, "开始监听", true);
         private readonly ToolbarButton preview = new ToolbarButton(Glyph.Speaker, "试听");
-        private readonly PresetSelector presetBox = new PresetSelector { DropDownStyle = ComboBoxStyle.DropDownList,
+        private readonly ComboBox presetBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList,
             DrawMode = DrawMode.OwnerDrawFixed, FlatStyle = FlatStyle.Flat, AccessibleName = "当前预设" };
         private readonly VolumeSlider volumeBox = new VolumeSlider();
         private readonly Label volumeLabel = new Label { Text = "语音音量", TextAlign = ContentAlignment.MiddleRight };
@@ -186,7 +186,6 @@ namespace SkillVoiceTimer
             theme = UiTheme.Resolve(settings.Theme);
             if (IsHandleCreated) theme.ApplyTitleBar(this);
             layout.BackColor = toolbar.BackColor = footer.BackColor = BackColor = theme.Surface;
-            presetBox.Theme = theme;
             presetBox.BackColor = header.BackColor = theme.Window;
             presetBox.ForeColor = percent.ForeColor = ForeColor = theme.Text;
             volumeLabel.ForeColor = status.ForeColor = theme.Muted;
