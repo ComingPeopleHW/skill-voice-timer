@@ -9,7 +9,7 @@
     <Prefer32Bit>false</Prefer32Bit>
     <ApplicationManifest>src\app.manifest</ApplicationManifest>
     <ApplicationIcon>src\timer.ico</ApplicationIcon>
-    <Version>0.7.0</Version>
+    <Version>0.8.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src\*.cs" />

@@ -160,7 +160,7 @@ namespace SkillVoiceTimer
         private void ShowMini()
         {
             if (mini == null || mini.IsDisposed)
-                mini = new MiniWindow(settings.Mini, theme, DisplayFor, RestoreWindow, options =>
+                mini = new MiniWindow(settings.Mini, theme, DisplayFor, ToggleListening, RestoreWindow, options =>
                 {
                     var next = settings.Draft();
                     next.Mini = options;

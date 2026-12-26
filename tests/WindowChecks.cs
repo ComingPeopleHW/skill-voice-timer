@@ -94,6 +94,7 @@ internal static partial class Checks
             CheckMiniWindow(window, store);
             CheckReordering(grid, store, timers, now);
             CheckGridDrag(grid, store);
+            CheckMiniListening(window, timers, now);
             MenuItem(menu, "跟随系统").PerformClick();
             Check(store.Load().Theme == ThemeMode.System, "returning to the system theme is saved");
             window.Close();
@@ -147,6 +148,31 @@ internal static partial class Checks
         return (GetWindowLong(window.Handle, extendedStyle) & transparent) != 0;
     }
 
+    private static void CheckMiniListening(MainWindow window, SkillTimers timers, long now)
+    {
+        var main = Descendants<Button>(window).Single(button => button.Text == "暂停监听");
+        var tray = MenuItem(WindowField<ContextMenuStrip>(window, "trayMenu"), "暂停监听");
+        Descendants<Button>(window).Single(button => button.Text == "迷你窗口").PerformClick();
+        Application.DoEvents();
+        var mini = Application.OpenForms.OfType<MiniWindow>().Single(form => form.Visible);
+        var listen = Descendants<ToolbarButton>(mini).Single(button => button.AccessibleName == "暂停监听");
+        Press(timers, Keys.F1, now);
+        listen.PerformClick();
+        Check(listen.Symbol == Glyph.Play && listen.AccessibleName == "开始监听" &&
+            main.Text == "开始监听" && tray.Text == main.Text && timers.Status(Keys.F1, now) == "等待按键",
+            "pausing from the mini window clears active timers and updates the main and tray actions");
+        listen.PerformClick();
+        Check(listen.Symbol == Glyph.Pause && listen.AccessibleName == "暂停监听" &&
+            main.Text == "暂停监听" && tray.Text == main.Text && mini.Visible &&
+            window.WindowState == FormWindowState.Minimized && timers.Status(Keys.F1, now) == "等待按键",
+            "starting from the mini window waits for fresh presses without restoring the main window");
+        tray.PerformClick();
+        Check(listen.Symbol == Glyph.Play && listen.AccessibleName == "开始监听",
+            "pausing from the tray updates the mini window");
+        Descendants<Button>(mini).Single(button => button.AccessibleName == "主窗口").PerformClick();
+        Application.DoEvents();
+    }
+
     private static void CheckMiniWindow(MainWindow window, SkillStore store)
     {
         var handle = window.Handle;
@@ -166,14 +192,15 @@ internal static partial class Checks
             mini.Opacity == 1, "mini window applies and saves stacking, font and opacity choices");
         var menu = WindowField<ContextMenuStrip>(window, "trayMenu");
         var toggle = MenuItem(menu, "鼠标穿透");
+        var listen = Descendants<Button>(mini).Single(button => button.AccessibleName == "暂停监听");
         Check(!ClickThrough(mini), "the mini window starts with mouse interaction enabled");
         toggle.PerformClick();
         Application.DoEvents();
-        Check(ClickThrough(mini) && (GetWindowLong(mini.Handle, -20) & 0x80000) != 0,
+        Check(ClickThrough(mini) && !listen.Visible && (GetWindowLong(mini.Handle, -20) & 0x80000) != 0,
             "tray menu enables layered click-through even at full opacity");
         toggle.PerformClick();
         Application.DoEvents();
-        Check(!ClickThrough(mini) && mini.Opacity == 1, "tray menu restores mouse interaction and full opacity");
+        Check(!ClickThrough(mini) && listen.Visible && mini.Opacity == 1, "tray menu restores mouse interaction and full opacity");
         toggle.PerformClick();
         SendMessage(handle, WmSysCommand, (IntPtr)ScRestore, IntPtr.Zero);
         Application.DoEvents();

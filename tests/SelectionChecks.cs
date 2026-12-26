@@ -139,6 +139,10 @@ internal static partial class Checks
             var restoredGrid = ((TableLayoutPanel)reopened.Controls[0]).Controls.OfType<DataGridView>().Single();
             Check(restoredGrid.Rows.Cast<DataGridViewRow>().All(row => Equals(row.Cells["enabled"].Value, false)),
                 "reopening restores an entirely unchecked list");
+            Descendants<Button>(reopened).Single(button => button.Text == "迷你窗口").PerformClick();
+            var mini = Application.OpenForms.OfType<MiniWindow>().Single(form => form.Visible);
+            Check(!Descendants<Button>(mini).Single(button => button.AccessibleName == "开始监听").Enabled,
+                "the mini window cannot start listening with no checked skills");
             reopened.Close();
         }
         grid.Rows[0].Cells["enabled"].Value = true;

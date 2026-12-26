@@ -22,6 +22,7 @@ namespace SkillVoiceTimer
         private readonly Func<Skill, TimerDisplay> display;
         private readonly Action restoreMain;
         private readonly Action<MiniOptions> saveOptions;
+        private readonly ToolbarButton listen = new ToolbarButton(Glyph.Play, "");
         private readonly Button settings = HeaderButton("迷你窗口设置", "\uE713");
         private readonly Button restore = HeaderButton("主窗口", "主窗口");
         private readonly ContextMenuStrip menu = new ContextMenuStrip();
@@ -41,7 +42,7 @@ namespace SkillVoiceTimer
         private int headerHeight, rowHeight, visibleRows;
 
         public MiniWindow(MiniOptions options, UiTheme theme, Func<Skill, TimerDisplay> display,
-            Action restoreMain, Action<MiniOptions> saveOptions)
+            Action toggleListening, Action restoreMain, Action<MiniOptions> saveOptions)
         {
             this.options = options?.Copy() ?? new MiniOptions();
             this.options.OpacityPercent = Math.Max(50, Math.Min(100, this.options.OpacityPercent));
@@ -60,11 +61,12 @@ namespace SkillVoiceTimer
             settings.Font = gearFont;
             tips.SetToolTip(settings, "迷你窗口设置");
             tips.SetToolTip(restore, "返回主窗口");
+            listen.Click += (s, e) => toggleListening();
             settings.Click += (s, e) => menu.Show(settings, new Point(settings.Width, settings.Height),
                 ToolStripDropDownDirection.BelowLeft);
             restore.Click += (s, e) => restoreMain();
             scroll.ValueChanged += (s, e) => Invalidate();
-            Controls.AddRange(new Control[] { settings, restore, scroll });
+            Controls.AddRange(new Control[] { listen, settings, restore, scroll });
             BuildMenu();
             SetTheme(theme);
             ApplyOptions();
@@ -99,7 +101,7 @@ namespace SkillVoiceTimer
             {
                 if (clickThrough == value) return;
                 clickThrough = value;
-                settings.Visible = restore.Visible = !value;
+                listen.Visible = settings.Visible = restore.Visible = !value;
                 ApplyOpacity();
                 UpdateStyles();
                 Invalidate();
@@ -169,6 +171,8 @@ namespace SkillVoiceTimer
                 item.DropDown.ForeColor = theme.Text;
                 item.DropDown.Renderer = menu.Renderer;
             }
+            listen.Theme = theme;
+            listen.Invalidate();
             settings.BackColor = restore.BackColor = theme.Window;
             settings.ForeColor = theme.Muted;
             restore.ForeColor = theme.Accent;
@@ -183,6 +187,11 @@ namespace SkillVoiceTimer
             presetName = preset.Name;
             this.listening = listening;
             skills = preset.Skills.Where(skill => skill.Enabled).ToArray();
+            listen.Enabled = listening || skills.Length > 0;
+            listen.Symbol = listening ? Glyph.Pause : Glyph.Play;
+            listen.AccessibleName = listening ? "暂停监听" : "开始监听";
+            tips.SetToolTip(listen, listen.AccessibleName);
+            listen.Invalidate();
             FitToScreen();
         }
 
@@ -218,6 +227,7 @@ namespace SkillVoiceTimer
             }
             restore.SetBounds(width - Px(70), Px(5), Px(62), headerHeight - Px(10));
             settings.SetBounds(restore.Left - Px(34), Px(5), Px(32), headerHeight - Px(10));
+            listen.SetBounds(settings.Left - Px(36), Px(5), Px(32), headerHeight - Px(10));
             scroll.SetBounds(width - scroll.Width - 1, headerHeight, scroll.Width, height - headerHeight - 1);
             scroll.Maximum = Math.Max(0, skills.Length - 1);
             scroll.LargeChange = visibleRows;
@@ -296,7 +306,7 @@ namespace SkillVoiceTimer
                 {
                     using (var fill = new SolidBrush(theme.Window))
                         g.FillRectangle(fill, 0, 0, width, headerHeight);
-                    int statusX = settings.Left - Px(65);
+                    int statusX = (clickThrough ? settings.Left : listen.Left) - Px(65);
                     Glyphs.Draw(g, Glyph.Grip, theme.Muted, new Rectangle(Px(7), (headerHeight - Px(16)) / 2, Px(16), Px(16)));
                     DrawText(g, presetName, titleFont, theme.Text, Px(28), 0, statusX - Px(34), headerHeight);
                     var stateColor = listening ? theme.Green : theme.Muted;
